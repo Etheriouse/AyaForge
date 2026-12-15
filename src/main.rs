@@ -1,0 +1,19 @@
+use winit::event_loop::{ControlFlow, EventLoop};
+
+use crate::interface::App;
+
+mod render;
+mod interface;
+
+fn main() {
+    println!("Hello, world!");
+
+    let event_loop = EventLoop::new().unwrap();
+
+    // ControlFlow::Poll continuously runs the event loop, even if the OS hasn't
+    // dispatched any events. This is ideal for games and similar applications.
+    event_loop.set_control_flow(ControlFlow::Poll);
+
+    let mut app = App::default();
+    let _ = event_loop.run_app(&mut app);
+}

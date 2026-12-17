@@ -6,3 +6,6 @@ edition = "2024"
 [dependencies]
 wgpu = "31.0.1"
 winit = "0.30.13"
+pollster = "0.4"
+bytemuck = "1.25.2"
+glam = { version = "0.34.3", features = ["bytemuck"] }

@@ -1,9 +1,13 @@
 use winit::event_loop::{ControlFlow, EventLoop};
 
-use crate::interface::App;
+use crate::app::App;
 
-mod render;
-mod interface;
+mod app;
+mod game;
+mod camera;
+mod game_object;
+mod renderer;
+mod vertex;
 
 fn main() {
     println!("Hello, world!");
@@ -17,3 +21,4 @@ fn main() {
     let mut app = App::default();
     let _ = event_loop.run_app(&mut app);
 }
+

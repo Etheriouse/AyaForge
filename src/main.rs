@@ -4,8 +4,8 @@ use crate::app::App;
 
 mod app;
 mod game;
-mod camera;
 mod game_object;
+mod chunk;
 mod renderer;
 mod vertex;
 

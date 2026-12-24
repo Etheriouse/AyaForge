@@ -28,8 +28,15 @@ impl ApplicationHandler for App {
                 .unwrap(),
         );
         
-        let renderer = pollster::block_on(Renderer::new(window.clone()));
-        self.game = Some(Game::new(renderer.device()));
+        let renderer = pollster::block_on(Renderer::new(window.clone(), 1024));
+        let game = Game::new(&renderer, 13);
+        
+        for (i, c) in game.chunks().iter().enumerate() {
+            renderer.set_chunk_in_buffer(i as u32, c.origin());
+        }
+
+
+        self.game = Some(game);
         
         self.renderer = Some(renderer);
         window.request_redraw();
@@ -43,8 +50,8 @@ impl ApplicationHandler for App {
             }
             WindowEvent::RedrawRequested => {
                 if let Some(renderer) = &self.renderer {
-                    if let Some(game) = &self.game {
-                        renderer.render(game.objects(), game.camera());
+                    if let Some(game) = &mut self.game {
+                        renderer.render(game.chunks(), game.objects(), &game.camera);
                     }
                 }
                 if let Some(window) = &self.window {
@@ -54,6 +61,9 @@ impl ApplicationHandler for App {
             WindowEvent::Resized(size) => {
                 if let Some(renderer) = &mut self.renderer {
                     renderer.resize(size.width, size.height);
+                }
+                if let Some(game) = &mut self.game {
+                    game.camera.resize(size.width, size.height);
                 }
             }
             _ => (),

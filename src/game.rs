@@ -1,18 +1,22 @@
-use std::sync::Arc;
+use std::{sync::Arc, vec};
+
+use glam::Vec3;
 
 use crate::{
-    camera::Camera,
-    game_object::{GameObject, Mesh, Transform},
+    chunk::Chunk,
+    game_object::{Camera, GameObject, Mesh, Transform},
+    renderer::Renderer,
     vertex::Vertex,
 };
 
 pub struct Game {
-    object: Vec<GameObject>,
-    camera: Camera,
+    objects_: Vec<GameObject>,
+    chunks_: Vec<Chunk>,
+    pub camera: Camera,
 }
 
 impl Game {
-    pub fn new(device: &wgpu::Device) -> Self {
+    pub fn new(renderer: &Renderer, nb_chunks: u64) -> Self {
         let mut vertices = Vec::new();
         let indices = vec![0, 1, 2, 3, 1, 2];
 
@@ -30,22 +34,34 @@ impl Game {
             position: [0.5, 0.5, 0.0],
         });
 
+        let (w, h) = renderer.size();
+
         Self {
-            object: vec![GameObject::new(
-                Arc::new(Mesh::new(&device, &vertices, &indices)),
+            objects_: vec![GameObject::new(
+                Arc::new(Mesh::new(&renderer.device(), &vertices, &indices)),
                 Transform::new(),
             )],
-            camera: Camera {},
+            chunks_: vec![Chunk::new(&renderer.device())],
+            camera: Camera::new(
+                &renderer.device(),
+                &renderer.camera_layout(),
+                60.0,
+                w as f32 / h as f32,
+                0.1,
+                100.0,
+                Vec3::new(1.0, 1.0, 3.0),
+                Vec3::ZERO,
+            )
         }
     }
 }
 
 impl Game {
     pub fn objects(&self) -> &[GameObject] {
-        &self.object
+        &self.objects_
     }
 
-    pub fn camera(&self) -> &Camera {
-        &self.camera
+    pub fn chunks(&self) -> &[Chunk] {
+        &self.chunks_
     }
 }

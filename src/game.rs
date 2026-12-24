@@ -3,10 +3,7 @@ use std::{sync::Arc, vec};
 use glam::Vec3;
 
 use crate::{
-    chunk::Chunk,
-    game_object::{Camera, GameObject, Mesh, Transform},
-    renderer::Renderer,
-    vertex::Vertex,
+    camera::Camera, chunk::Chunk, game_object::{GameObject, Transform}, mesh::Mesh, renderer::Renderer, vertex::Vertex,
 };
 
 pub struct Game {
@@ -38,13 +35,11 @@ impl Game {
 
         Self {
             objects_: vec![GameObject::new(
-                Arc::new(Mesh::new(&renderer.device(), &vertices, &indices)),
+                Arc::new(Mesh::new(&vertices, &indices)),
                 Transform::new(),
             )],
-            chunks_: vec![Chunk::new(&renderer.device())],
+            chunks_: vec![Chunk::new()],
             camera: Camera::new(
-                &renderer.device(),
-                &renderer.camera_layout(),
                 60.0,
                 w as f32 / h as f32,
                 0.1,

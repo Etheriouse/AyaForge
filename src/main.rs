@@ -6,6 +6,8 @@ mod app;
 mod game;
 mod game_object;
 mod chunk;
+mod mesh;
+mod camera;
 mod renderer;
 mod vertex;
 

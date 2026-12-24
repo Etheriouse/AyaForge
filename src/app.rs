@@ -29,14 +29,8 @@ impl ApplicationHandler for App {
         );
         
         let renderer = pollster::block_on(Renderer::new(window.clone(), 1024));
-        let game = Game::new(&renderer, 13);
+        self.game = Some(Game::new(&renderer, 13));
         
-        for (i, c) in game.chunks().iter().enumerate() {
-            renderer.set_chunk_in_buffer(i as u32, c.origin());
-        }
-
-
-        self.game = Some(game);
         
         self.renderer = Some(renderer);
         window.request_redraw();

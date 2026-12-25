@@ -31,7 +31,7 @@ impl ApplicationHandler for App {
         let window = Arc::new(w);
         let display = Arc::new(d);
 
-        let renderer = pollster::block_on(Renderer::new(window.clone(), display.clone(), 1024));
+        let renderer = pollster::block_on(Renderer::new(window.clone(), display.clone()));
         self.game = Some(Game::new(&renderer, 13));
 
         self.renderer = Some(renderer);
@@ -48,7 +48,7 @@ impl ApplicationHandler for App {
             WindowEvent::RedrawRequested => {
                 if let Some(renderer) = &mut self.renderer {
                     if let Some(game) = &mut self.game {
-                        renderer.render(game.chunks(), game.objects(), &game.camera());
+                        renderer.render(game.objects(), &game.camera());
                     }
                 }
                 if let Some(window) = &self.window {
@@ -68,7 +68,7 @@ impl ApplicationHandler for App {
         }
     }
 
-    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
         if let Some(game) = &mut self.game {
             game.update();
         }

@@ -21,7 +21,7 @@ impl Camera {
         }
     }
 
-    pub fn matrix(&self) -> Mat4 {
+    pub fn matrix(&self) -> (Mat4, Mat4) {
         let proj = glam::camera::rh::proj::opengl::perspective(
             self.vertical_fov.to_radians(),
             self.aspect,
@@ -29,7 +29,7 @@ impl Camera {
             self.far,
         );
         let view = glam::camera::rh::view::look_at_mat4(self.pos, self.look, glam::Vec3::Y);
-        proj * view
+        (proj , view)
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {

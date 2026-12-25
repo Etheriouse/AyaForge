@@ -1,24 +1,19 @@
 use std::{fs, sync::Arc};
 
-use glam::Vec3;
-use glium::{Display, Surface, glutin::surface::WindowSurface, uniform, uniforms};
+use glium::{Display, Surface, glutin::surface::WindowSurface, uniform};
 use winit::window::Window;
 
-use crate::{camera::Camera, chunk::Chunk, game_object::GameObject};
+use crate::{camera::Camera, game_object::GameObject};
 
 pub struct Renderer {
-    window: Arc<Window>,
+    _window: Arc<Window>,
     pub display: Arc<Display<WindowSurface>>,
     shaders: glium::Program,
     t: f32,
 }
 
 impl Renderer {
-    pub async fn new(
-        window: Arc<Window>,
-        display: Arc<Display<WindowSurface>>,
-        max_chunk: usize,
-    ) -> Self {
+    pub async fn new(window: Arc<Window>, display: Arc<Display<WindowSurface>>) -> Self {
         let vertex = fs::read_to_string("src/shaders/vertex.glsl")
             .expect("Error during load of vertex shader");
         let fragment = fs::read_to_string("src/shaders/fragment.glsl")
@@ -27,7 +22,7 @@ impl Renderer {
             .expect("Error during load shaders");
 
         Self {
-            window,
+            _window: window,
             display,
             shaders,
             t: 0.0,
@@ -45,7 +40,7 @@ impl Renderer {
         self.display.get_framebuffer_dimensions()
     }
 
-    pub fn render(&mut self, chunks: &[Chunk], objects: &[GameObject], camera: &Camera) {
+    pub fn render(&mut self, objects: &[GameObject], camera: &Camera) {
         self.t += 0.02;
         let mut target = self.display.draw();
         target.clear_color_and_depth((0.0, 0.0, 0.0, 1.0), 1.0);
@@ -62,6 +57,8 @@ impl Renderer {
             ..Default::default()
         };
 
+        let (proj, view) = camera.matrix();
+
         for obj in objects {
             let mesh = &obj.mesh;
             target
@@ -69,7 +66,7 @@ impl Renderer {
                     &mesh.vertices,
                     &mesh.indices,
                     &self.shaders,
-                    &uniform! {model: obj.transform.matrix().to_cols_array_2d(), camera: camera.matrix().to_cols_array_2d(), u_light: light },
+                    &uniform! {model: obj.transform.matrix().to_cols_array_2d(), proj: proj.to_cols_array_2d(), view: view.to_cols_array_2d(), u_light: light },
                     &params,
                 )
                 .unwrap()

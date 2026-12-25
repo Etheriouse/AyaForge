@@ -13,7 +13,7 @@ use crate::{
 
 pub struct Game {
     objects_: Vec<GameObject>,
-    chunks_: Vec<Chunk>,
+    _chunks_: Vec<Chunk>,
     pub camera: Camera,
 
     last: Instant,
@@ -94,7 +94,7 @@ impl Game {
                 Arc::new(Mesh::new(&renderer.display, &vertices, &indices)),
                 Transform::new(),
             )],
-            chunks_: vec![Chunk::new()],
+            _chunks_: vec![Chunk::new()],
             camera: Camera::new(
                 60.0,
                 w as f32 / h as f32,
@@ -113,8 +113,8 @@ impl Game {
         &self.objects_
     }
 
-    pub fn chunks(&self) -> &[Chunk] {
-        &self.chunks_
+    pub fn _chunks(&self) -> &[Chunk] {
+        &self._chunks_
     }
 
     pub fn camera(&self) -> &Camera {

@@ -1,4 +1,4 @@
-use winit::event_loop::{ControlFlow, EventLoop};
+use glium::winit::event_loop::{ControlFlow, EventLoop};
 
 use crate::app::App;
 

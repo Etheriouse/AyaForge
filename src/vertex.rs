@@ -1,9 +1,11 @@
 
+use glium::implement_vertex;
 
-#[repr(C)]
-#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+#[derive(Clone, Copy)]
 pub struct Vertex {
     pub position: [f32; 3],
+    pub normal: [f32; 3]
 }
+implement_vertex!(Vertex, position, normal);
 
 

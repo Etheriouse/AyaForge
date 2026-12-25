@@ -1,41 +1,97 @@
-use std::{sync::Arc, vec};
+use std::{sync::Arc, time::Instant, vec};
 
 use glam::Vec3;
 
 use crate::{
-    camera::Camera, chunk::Chunk, game_object::{GameObject, Transform}, mesh::Mesh, renderer::Renderer, vertex::Vertex,
+    camera::Camera,
+    chunk::Chunk,
+    game_object::{GameObject, Transform},
+    mesh::Mesh,
+    renderer::Renderer,
+    vertex::Vertex,
 };
 
 pub struct Game {
     objects_: Vec<GameObject>,
     chunks_: Vec<Chunk>,
     pub camera: Camera,
+
+    last: Instant,
 }
 
 impl Game {
-    pub fn new(renderer: &Renderer, nb_chunks: u64) -> Self {
+    pub fn new(renderer: &Renderer, _nb_chunks: u64) -> Self {
+        let faces: [([f32; 3], [[f32; 3]; 4]); 6] = [
+            (
+                [0.0, 0.0, 1.0],
+                [
+                    [-0.5, -0.5, 0.5],
+                    [0.5, -0.5, 0.5],
+                    [0.5, 0.5, 0.5],
+                    [-0.5, 0.5, 0.5],
+                ],
+            ), // avant
+            (
+                [0.0, 0.0, -1.0],
+                [
+                    [0.5, -0.5, -0.5],
+                    [-0.5, -0.5, -0.5],
+                    [-0.5, 0.5, -0.5],
+                    [0.5, 0.5, -0.5],
+                ],
+            ), // arrière
+            (
+                [1.0, 0.0, 0.0],
+                [
+                    [0.5, -0.5, 0.5],
+                    [0.5, -0.5, -0.5],
+                    [0.5, 0.5, -0.5],
+                    [0.5, 0.5, 0.5],
+                ],
+            ), // droite
+            (
+                [-1.0, 0.0, 0.0],
+                [
+                    [-0.5, -0.5, -0.5],
+                    [-0.5, -0.5, 0.5],
+                    [-0.5, 0.5, 0.5],
+                    [-0.5, 0.5, -0.5],
+                ],
+            ), // gauche
+            (
+                [0.0, 1.0, 0.0],
+                [
+                    [-0.5, 0.5, 0.5],
+                    [0.5, 0.5, 0.5],
+                    [0.5, 0.5, -0.5],
+                    [-0.5, 0.5, -0.5],
+                ],
+            ), // haut
+            (
+                [0.0, -1.0, 0.0],
+                [
+                    [-0.5, -0.5, -0.5],
+                    [0.5, -0.5, -0.5],
+                    [0.5, -0.5, 0.5],
+                    [-0.5, -0.5, 0.5],
+                ],
+            ), // bas
+        ];
+
         let mut vertices = Vec::new();
-        let indices = vec![0, 1, 2, 3, 1, 2];
+        let mut indices: Vec<u32> = Vec::new();
 
-        vertices.push(Vertex {
-            position: [-0.5, -0.5, 0.0],
-        });
-        vertices.push(Vertex {
-            position: [-0.5, 0.5, 0.0],
-        });
-        vertices.push(Vertex {
-            position: [0.5, -0.5, 0.0],
-        });
-
-        vertices.push(Vertex {
-            position: [0.5, 0.5, 0.0],
-        });
+        for (normal, corners) in faces {
+            let base = vertices.len() as u32;
+            vertices.extend(corners.map(|position| Vertex { position, normal }));
+            indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+        }
 
         let (w, h) = renderer.size();
 
         Self {
             objects_: vec![GameObject::new(
-                Arc::new(Mesh::new(&vertices, &indices)),
+                Arc::new(Mesh::new(&renderer.display, &vertices, &indices)),
                 Transform::new(),
             )],
             chunks_: vec![Chunk::new()],
@@ -46,7 +102,8 @@ impl Game {
                 100.0,
                 Vec3::new(1.0, 1.0, 3.0),
                 Vec3::ZERO,
-            )
+            ),
+            last: Instant::now()
         }
     }
 }
@@ -58,5 +115,21 @@ impl Game {
 
     pub fn chunks(&self) -> &[Chunk] {
         &self.chunks_
+    }
+
+    pub fn camera(&self) -> &Camera {
+        &self.camera
+    }
+}
+
+impl Game {
+    pub fn update(&mut self) {
+
+        let delta = self.last.elapsed().as_secs_f32();
+        self.last = Instant::now();
+
+        for obj in &mut self.objects_ {
+            obj.transform.rotate(Vec3::Y, delta*1.0);
+        }
     }
 }

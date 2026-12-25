@@ -1,6 +1,5 @@
 use glam::{Mat4, Vec3};
 
-
 pub struct Camera {
     vertical_fov: f32,
     aspect: f32,
@@ -8,30 +7,10 @@ pub struct Camera {
     far: f32,
     pos: Vec3,
     look: Vec3,
-
 }
 
 impl Camera {
-    pub fn new(
-        vertical_fov: f32,
-        aspect: f32,
-        near: f32,
-        far: f32,
-        pos: Vec3,
-        look: Vec3,
-    ) -> Self {
-        let proj = glam::camera::rh::proj::directx::perspective(
-            vertical_fov.to_radians(),
-            aspect,
-            near,
-            far,
-        );
-        let view = glam::camera::rh::view::look_at_mat4(pos, look, glam::Vec3::Y);
-
-        let _projview = (proj * view).to_cols_array();
-
-       
-
+    pub fn new(vertical_fov: f32, aspect: f32, near: f32, far: f32, pos: Vec3, look: Vec3) -> Self {
         Self {
             vertical_fov,
             aspect,
@@ -43,7 +22,7 @@ impl Camera {
     }
 
     pub fn matrix(&self) -> Mat4 {
-        let proj = glam::camera::rh::proj::directx::perspective(
+        let proj = glam::camera::rh::proj::opengl::perspective(
             self.vertical_fov.to_radians(),
             self.aspect,
             self.near,

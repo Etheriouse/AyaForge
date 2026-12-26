@@ -24,4 +24,12 @@ impl InputManager {
     pub fn is_key_pressed(&self, key: KeyCode) -> bool {
         self.keys.contains(&key)
     }
+
+    pub fn set_delta_mouse(&mut self, delta: (f64, f64)) {
+        self.mouse_delta = delta;
+    }
+
+    pub fn delta_mouse(&self) -> (f64, f64) {
+        self.mouse_delta
+    }
 }

@@ -1,20 +1,32 @@
-use std::{fs, sync::Arc};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    println,
+    sync::{Arc, Mutex},
+};
 
 use glium::{Display, Surface, glutin::surface::WindowSurface, uniform};
 use winit::window::Window;
 
-use crate::render::{Camera, Object};
-
+use crate::{
+    render::{Camera, Object},
+    texturemanager::TextureManager,
+};
 
 pub struct Renderer {
     _window: Arc<Window>,
     pub display: Arc<Display<WindowSurface>>,
+    pub textures: Arc<Mutex<TextureManager>>,
     shaders: glium::Program,
     t: f32,
 }
 
 impl Renderer {
-    pub async fn new(window: Arc<Window>, display: Arc<Display<WindowSurface>>) -> Self {
+    pub async fn new(
+        window: Arc<Window>,
+        display: Arc<Display<WindowSurface>>,
+        textures: Arc<Mutex<TextureManager>>,
+    ) -> Self {
         let vertex = fs::read_to_string("src/shaders/vertex.glsl")
             .expect("Error during load of vertex shader");
         let fragment = fs::read_to_string("src/shaders/fragment.glsl")
@@ -22,12 +34,46 @@ impl Renderer {
         let shaders = glium::Program::from_source(display.as_ref(), &vertex, &fragment, None)
             .expect("Error during load shaders");
 
+        let mut files = Vec::new();
+        Self::list_files(Path::new("assets"), &mut files)
+            .expect("error during getting name file assets");
+        {
+            let mut tex = textures.lock().unwrap();
+            for asset in &files {
+                let ext = asset.extension().and_then(|e| e.to_str());
+                if !matches!(ext, Some("png" | "jpg" | "jpeg")) {
+                    continue;
+                }
+                let Some(name) = asset.file_stem().and_then(|s| s.to_str()) else {
+                    continue;
+                };
+                let path = asset.to_string_lossy();
+                tex.register(&display, name, &path);
+            }
+            println!("{:?}", tex);
+        }
+
         Self {
             _window: window,
             display,
+            textures,
             shaders,
             t: 0.0,
         }
+    }
+
+    fn list_files(dir: &Path, files: &mut Vec<PathBuf>) -> io::Result<()> {
+        for entry in fs::read_dir(dir)? {
+            let entry = entry?;
+            let path = entry.path();
+
+            if entry.file_type()?.is_dir() {
+                Self::list_files(&path, files)?;
+            } else {
+                files.push(path);
+            }
+        }
+        Ok(())
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
@@ -46,7 +92,7 @@ impl Renderer {
         let mut target = self.display.draw();
         target.clear_color_and_depth((0.0, 0.0, 0.0, 1.0), 1.0);
 
-        let light = [2.0, 2.0, -0.5f32];
+        let light = [2000.0, 2000.0, -50.5f32];
 
         let params = glium::DrawParameters {
             depth: glium::Depth {
@@ -60,19 +106,23 @@ impl Renderer {
 
         let (proj, view) = camera.matrix();
 
-        for obj in objects {
-            let mesh = &obj.mesh;
-            target
-                .draw(
-                    &mesh.vertices,
-                    &mesh.indices,
-                    &self.shaders,
-                    &uniform! {model: obj.transform.matrix().to_cols_array_2d(), proj: proj.to_cols_array_2d(), view: view.to_cols_array_2d(), u_light: light },
-                    &params,
-                )
-                .unwrap()
+        {
+            let manager = self.textures.lock().unwrap();
+            for obj in objects {
+                let mesh = &obj.mesh;
+                if let Some(tex) = manager.get(&obj.id) {
+                    target
+                    .draw(
+                        &mesh.vertices,
+                        &mesh.indices,
+                        &self.shaders,
+                        &uniform! {model: obj.transform.matrix().to_cols_array_2d(), proj: proj.to_cols_array_2d(), view: view.to_cols_array_2d(), u_light: light, tex: tex },
+                        &params,
+                    )
+                    .unwrap()
+                }
+            }
         }
-
         let _ = target.finish();
     }
 }

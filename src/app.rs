@@ -3,13 +3,15 @@ use std::sync::{Arc, Mutex};
 use glium::{Display, glutin::surface::WindowSurface};
 use winit::{
     application::ApplicationHandler,
-    event::WindowEvent,
+    event::{DeviceEvent, WindowEvent},
     event_loop::ActiveEventLoop,
     keyboard::PhysicalKey,
     window::{Window, WindowId},
 };
 
-use crate::{game::Game, inputmanager::InputManager, renderer::Renderer};
+use crate::{
+    game::Game, inputmanager::InputManager, renderer::Renderer, texturemanager::TextureManager,
+};
 
 #[derive(Default)]
 pub struct App {
@@ -18,6 +20,7 @@ pub struct App {
     renderer: Option<Renderer>,
     game: Option<Game>,
     input_manager: Option<Arc<Mutex<InputManager>>>,
+    texture_manager: Option<Arc<Mutex<TextureManager>>>,
 }
 
 impl ApplicationHandler for App {
@@ -33,7 +36,9 @@ impl ApplicationHandler for App {
         let window = Arc::new(w);
         let display = Arc::new(d);
 
-        let renderer = pollster::block_on(Renderer::new(window.clone(), display.clone()));
+        let tex = Arc::new(Mutex::new(TextureManager::new()));
+        let renderer =
+            pollster::block_on(Renderer::new(window.clone(), display.clone(), tex.clone()));
         self.game = Some(Game::new(&renderer, 13));
 
         self.renderer = Some(renderer);
@@ -41,6 +46,7 @@ impl ApplicationHandler for App {
         self.window = Some(window);
         self.display = Some(display);
         self.input_manager = Some(Arc::new(Mutex::new(InputManager::new())));
+        self.texture_manager = Some(tex);
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
@@ -78,6 +84,27 @@ impl ApplicationHandler for App {
                     }
                 }
             }
+            WindowEvent::CursorMoved { position, .. } => {}
+            _ => (),
+        }
+    }
+
+    fn device_event(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        device_id: winit::event::DeviceId,
+        event: winit::event::DeviceEvent,
+    ) {
+        match event {
+            DeviceEvent::MouseMotion { delta } => {
+                if let Some(t_manager) = &self.input_manager {
+                    let mut manager = t_manager.lock().unwrap();
+                    {
+                        manager.set_delta_mouse(delta);
+                    }
+                }
+            }
+            DeviceEvent::MouseWheel { delta } => todo!(),
             _ => (),
         }
     }

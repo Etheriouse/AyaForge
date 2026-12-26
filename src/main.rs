@@ -8,6 +8,8 @@ mod chunk;
 mod renderer;
 mod render;
 mod inputmanager;
+mod texturemanager;
+
 
 fn main() {
     println!("Hello, world!");

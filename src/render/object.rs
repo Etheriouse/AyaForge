@@ -8,10 +8,11 @@ use crate::render::{mesh::Mesh, transform::Transform};
 pub struct Object {
     pub mesh: Arc<Mesh>,
     pub transform: Transform,
+    pub id: String,
 }
 
 impl Object {
-    pub fn new(mesh: Arc<Mesh>, transform: Transform) -> Self {
-        Self { mesh, transform }
+    pub fn new(mesh: Arc<Mesh>, transform: Transform, id: &str) -> Self {
+        Self { mesh, transform, id: id.to_string() }
     }
 }

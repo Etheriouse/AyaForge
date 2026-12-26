@@ -2,15 +2,19 @@
 
 in vec3 position;
 in vec3 normal;
+in vec2 uv;
 
 out vec3 frag_pos;
 out vec3 frag_normal;
+out vec2 frag_tex;
 
 uniform mat4 proj;
 uniform mat4 view;
 uniform mat4 model;
 
+
 void main() {
+    frag_tex = uv;
     vec4 res = proj * view * model * vec4(position, 1.0);
     frag_pos = vec3(res);
     frag_normal = mat3(model)*normal;

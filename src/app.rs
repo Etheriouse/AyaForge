@@ -1,21 +1,23 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
-use glium::{Display, glutin::{surface::WindowSurface}};
+use glium::{Display, glutin::surface::WindowSurface};
 use winit::{
     application::ApplicationHandler,
     event::WindowEvent,
     event_loop::ActiveEventLoop,
+    keyboard::PhysicalKey,
     window::{Window, WindowId},
 };
 
-use crate::{game::Game, renderer::Renderer};
+use crate::{game::Game, inputmanager::InputManager, renderer::Renderer};
 
 #[derive(Default)]
 pub struct App {
     window: Option<Arc<Window>>,
     display: Option<Arc<Display<WindowSurface>>>,
     renderer: Option<Renderer>,
-    game: Option<Game>
+    game: Option<Game>,
+    input_manager: Option<Arc<Mutex<InputManager>>>,
 }
 
 impl ApplicationHandler for App {
@@ -38,6 +40,7 @@ impl ApplicationHandler for App {
         window.request_redraw();
         self.window = Some(window);
         self.display = Some(display);
+        self.input_manager = Some(Arc::new(Mutex::new(InputManager::new())));
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
@@ -63,7 +66,18 @@ impl ApplicationHandler for App {
                     game.camera.resize(size.width, size.height);
                 }
             }
-            
+            WindowEvent::KeyboardInput { event, .. } => {
+                if let Some(im) = &mut self.input_manager {
+                    if let PhysicalKey::Code(code) = event.physical_key {
+                        match event.state {
+                            winit::event::ElementState::Pressed => im.lock().unwrap().press(code),
+                            winit::event::ElementState::Released => {
+                                im.lock().unwrap().release(code)
+                            }
+                        }
+                    }
+                }
+            }
             _ => (),
         }
     }

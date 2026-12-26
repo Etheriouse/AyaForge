@@ -11,8 +11,8 @@ uniform mat4 view;
 uniform mat4 model;
 
 void main() {
-    frag_pos = position;
+    vec4 res = proj * view * model * vec4(position, 1.0);
+    frag_pos = vec3(res);
     frag_normal = mat3(model)*normal;
-    gl_Position = proj * view * model * vec4(position, 1.0);
-
+    gl_Position = res;
 }

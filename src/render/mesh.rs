@@ -1,6 +1,7 @@
 use glium::{Display, IndexBuffer, VertexBuffer, glutin::surface::WindowSurface};
 
-use crate::vertex::Vertex;
+use crate::render::vertex::Vertex;
+
 
 
 pub struct Mesh {

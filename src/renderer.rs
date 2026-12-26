@@ -3,7 +3,8 @@ use std::{fs, sync::Arc};
 use glium::{Display, Surface, glutin::surface::WindowSurface, uniform};
 use winit::window::Window;
 
-use crate::{camera::Camera, game_object::GameObject};
+use crate::render::{Camera, Object};
+
 
 pub struct Renderer {
     _window: Arc<Window>,
@@ -40,7 +41,7 @@ impl Renderer {
         self.display.get_framebuffer_dimensions()
     }
 
-    pub fn render(&mut self, objects: &[GameObject], camera: &Camera) {
+    pub fn render(&mut self, objects: &[Object], camera: &Camera) {
         self.t += 0.02;
         let mut target = self.display.draw();
         target.clear_color_and_depth((0.0, 0.0, 0.0, 1.0), 1.0);

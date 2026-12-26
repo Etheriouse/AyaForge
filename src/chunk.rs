@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use crate::{mesh::Mesh, vertex::Vertex};
+use crate::render::{Mesh, Vertex};
 
 const SIZE: ChunkSize = ChunkSize {
     width: 16,

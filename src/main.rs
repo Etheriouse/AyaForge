@@ -4,12 +4,10 @@ use crate::app::App;
 
 mod app;
 mod game;
-mod game_object;
 mod chunk;
-mod mesh;
-mod camera;
 mod renderer;
-mod vertex;
+mod render;
+mod inputmanager;
 
 fn main() {
     println!("Hello, world!");

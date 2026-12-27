@@ -20,7 +20,7 @@ void main() {
     frag_normal = mat3(model) * normal;
     frag_tex = uv;
     frag_ao = ao;
-    vec3 decale = global.xyz + normalize(frag_normal) * 0.25;
+    vec3 decale = global.xyz + normalize(frag_normal) * 0.15;
     frag_light_pos = light_vp * vec4(decale, 1.0);
     gl_Position = proj * view * global;
 }

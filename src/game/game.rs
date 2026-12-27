@@ -1,9 +1,5 @@
 use std::{
-    collections::HashMap,
-    println,
-    sync::{Arc, Mutex},
-    time::Instant,
-    vec,
+    collections::HashMap, matches, println, sync::{Arc, Mutex}, time::{Instant, SystemTime, UNIX_EPOCH}, vec,
 };
 
 use glam::{I64Vec3, Vec3};
@@ -12,13 +8,13 @@ use noise::{Fbm, MultiFractal, Perlin};
 use winit::keyboard::KeyCode;
 
 use crate::{
-    game::{self, Chunk},
+    game::{self, Chunk, TypeBlock},
     inputmanager::InputManager,
     render::{Camera, Mesh, Object, Transform},
     renderer::Renderer,
 };
 
-pub const DAY_DURATION_S: f32 = 60.0 * 24.0; // secondes pour un tour complet
+pub const DAY_DURATION_S: f32 = 60.0 * 4.0; // secondes pour un tour complet
 
 pub struct Game {
     objects_: Vec<Object>,
@@ -61,7 +57,7 @@ impl Game {
             input_manager: manager,
             render_distance,
             display: renderer.display.clone(),
-            noise: Fbm::<Perlin>::new(0).set_octaves(5),
+            noise: Fbm::<Perlin>::new(SystemTime::now().duration_since(UNIX_EPOCH).expect("error creation seed").as_secs() as u32).set_octaves(5),
             daytime: 0.5,
             gametime: 0,
             start: Instant::now(),
@@ -84,7 +80,7 @@ impl Game {
 
     pub fn sun_dir(&self) -> Vec3 {
         let angle = self.daytime / game::DAY_DURATION_S * std::f32::consts::TAU;
-        Vec3::new(angle.cos(), angle.sin(), 0.3).normalize()
+        Vec3::new(angle.cos(), angle.sin(), 0.5).normalize()
     }
 }
 
@@ -120,6 +116,25 @@ impl Game {
             .is_opaque()
     }
 
+    pub fn type_at(&self, look: I64Vec3) -> Option<TypeBlock> {
+        let w = game::SIZE.width as i64;
+        let h = game::SIZE.height as i64;
+        let l = game::SIZE.lenght as i64;
+
+        if look.y < 0 || look.y >= h {
+            return None;
+        }
+
+        let chunk_pos = (look.x.div_euclid(w), look.z.div_euclid(l));
+        let chunk = self.loaded_chunk.get(&chunk_pos)?;
+
+        Some(
+            chunk.blocks()[look.y as usize][look.x.rem_euclid(w) as usize]
+                [look.z.rem_euclid(l) as usize]
+                .type_block,
+        )
+    }
+
     pub fn build_chunk(&mut self, pos: (i64, i64)) {
         let mut vertices = Vec::new();
         let mut indices = Vec::new();
@@ -141,14 +156,18 @@ impl Game {
                             z as i64 + pos.1 * game::SIZE.lenght as i64,
                         );
                         let mut what_dir = Vec::new();
+                        let fusionne =
+                            matches!(block.type_block, TypeBlock::Leave | TypeBlock::Water);
+
                         for dir in FACES {
                             let voisin = look + dir;
-                            if !self.is_opaque(voisin) {
-                                if pos == (0, 0) {
-                                    // *compteur.entry(dir.to_array()).or_insert(0) += 1; // compteur: HashMap<[i64; 3], u32>
-                                }
-                                what_dir.push(dir); // return pos normal uv, indice
+                            if self.is_opaque(voisin) {
+                                continue;
                             }
+                            if fusionne && self.type_at(voisin) == Some(block.type_block) {
+                                continue;
+                            }
+                            what_dir.push(dir);
                         }
 
                         let (v, i) = block.mesh(&what_dir);

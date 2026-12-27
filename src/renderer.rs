@@ -136,7 +136,7 @@ impl Renderer {
             (camera.pos.z / 16.0).floor() * 16.0,
         );
 
-        let d = 200.0 + h / 2.0; // demi-largeur de la boîte
+        let d = 300.0 + h / 2.0; // demi-largeur de la boîte
         let dist = d * 2.0; // recul du soleil
 
         let sun_proj = glam::camera::rh::proj::opengl::orthographic(-d, d, -d, d, 1.0, dist * 2.0);
@@ -214,7 +214,7 @@ impl Renderer {
                             .minify_filter(MinifySamplerFilter::Nearest)
                             .wrap_function(glium::uniforms::SamplerWrapFunction::Clamp);
 
-                        let uniforms = uniform! {model: trans.matrix().to_cols_array_2d(), proj: proj.to_cols_array_2d(), view: view.to_cols_array_2d(), u_light: sun_dir.to_array(), tex: sample, shadow_map: shadow_map, light_vp: light_vp, shadow_bias: 0.2 / (dist * 2.0), jour: jour};
+                        let uniforms = uniform! {model: trans.matrix().to_cols_array_2d(), proj: proj.to_cols_array_2d(), view: view.to_cols_array_2d(), u_light: sun_dir.to_array(), tex: sample, shadow_map: shadow_map, light_vp: light_vp, shadow_bias: 0.5 / (dist * 2.0), jour: jour};
 
                         target
                             .draw(

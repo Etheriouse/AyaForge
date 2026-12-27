@@ -1,18 +1,17 @@
 use std::matches;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 
 pub enum TypeBlock {
     Air,
     Grass,
     Dirt,
-    _Sand,
+    Sand,
     Stone,
-    _Log,
-
-    _Leave,
-
-    _Water,
+    Gravel,
+    Log,
+    Leave,
+    Water,
 }
 
 #[derive(Clone, Copy)]
@@ -28,11 +27,11 @@ impl Block {
 
 impl Block {
     pub fn _is_solid(&self) -> bool {
-        !matches!(self.type_block, TypeBlock::_Water | TypeBlock::Air)
+        !matches!(self.type_block, TypeBlock::Water | TypeBlock::Air)
     }
 
     pub fn is_opaque(&self) -> bool {
-       !matches!(self.type_block, TypeBlock::_Water | TypeBlock::_Leave | TypeBlock::Air)
+       !matches!(self.type_block, TypeBlock::Water | TypeBlock::Leave | TypeBlock::Air)
     }
 
     pub fn is_air(&self) -> bool {

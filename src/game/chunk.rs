@@ -45,7 +45,7 @@ impl Chunk {
         }
     }
 
-    pub fn generate(pos: (i64, i64), noise: &Fbm<Perlin>, seed: u64) -> Vec<Vec<Vec<Block>>> {
+    pub fn generate(pos: (i64, i64), noise: &Fbm<Perlin>, _seed: u64) -> Vec<Vec<Vec<Block>>> {
         let mut content =
             vec![
                 vec![vec![Block::new(TypeBlock::Air); SIZE.lenght as usize]; SIZE.width as usize];
@@ -111,7 +111,7 @@ impl Chunk {
         self.render_content = Some((mesh, transform));
     }
 
-    pub fn unbuild_chunk(&mut self) {
+    pub fn _unbuild_chunk(&mut self) {
         self.render_content = None;
     }
 
@@ -122,7 +122,7 @@ impl Chunk {
 }
 
 impl Chunk {
-    pub fn origin(&self) -> I64Vec3 {
+    pub fn _origin(&self) -> I64Vec3 {
         self.origin
     }
 

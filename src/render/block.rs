@@ -1,5 +1,3 @@
-use std::vec;
-
 use glam::I64Vec3;
 
 use crate::{
@@ -42,6 +40,7 @@ impl Block {
                     position,
                     normal,
                     uv,
+                    ao: 1.0
                 });
             }
             indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
@@ -58,13 +57,13 @@ impl Block {
 
             (TypeBlock::Dirt, _) => (0, 2),
 
-            (TypeBlock::Log, I64Vec3::Y | I64Vec3::NEG_Y) => (0, 4),
-            (TypeBlock::Log, _) => (0, 3),
+            (TypeBlock::_Log, I64Vec3::Y | I64Vec3::NEG_Y) => (0, 4),
+            (TypeBlock::_Log, _) => (0, 3),
 
             (TypeBlock::Stone, _) => (1, 0),
-            (TypeBlock::Sand, _) => (1, 1),
-            (TypeBlock::Leave, _) => (1, 2),
-            (TypeBlock::Water, _) => (1, 3),
+            (TypeBlock::_Sand, _) => (1, 1),
+            (TypeBlock::_Leave, _) => (1, 2),
+            (TypeBlock::_Water, _) => (1, 3),
 
             (TypeBlock::Air, _) => (0, 0),
         }

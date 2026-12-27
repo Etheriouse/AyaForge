@@ -16,7 +16,7 @@ use glium::{
 use winit::window::Window;
 
 use crate::{
-    game::{self, Chunk},
+    game::{Chunk},
     render::{Camera, Object},
     texturemanager::TextureManager,
 };
@@ -121,12 +121,6 @@ impl Renderer {
         let (proj, view) = camera.matrix();
         let frustum = Frustum::new(proj * view); // une fois par frame
 
-        let size = Vec3::new(
-            game::SIZE.width as f32,
-            game::SIZE.height as f32,
-            game::SIZE.lenght as f32,
-        );
-
         {
             let manager = self.textures.lock().unwrap();
             for obj in objects {
@@ -144,19 +138,15 @@ impl Renderer {
                 }
             }
 
-            let (mut with, mut out) = (0, 0);
-
-            for (pos, chunk) in chunks {
+            for (_, chunk) in chunks {
                 if let Some((mesh, trans)) = chunk.vertex() {
                     let model = trans.matrix();
                     let a = model.transform_point3(chunk.min);
                     let b = model.transform_point3(chunk.max);
 
                     if !frustum.contains_box(a.min(b), a.max(b)) {
-                        out+=1;
                         continue;
                     }
-                    with += 1;
                     if let Some(tex) = manager.get("atlas") {
                         let sample = tex
                             .sampled()
@@ -173,7 +163,7 @@ impl Renderer {
                 }
             }
 
-            println!("chunk draw with {} without {}", with, out);
+            // println!("chunk draw with {} without {}", with, out);
         }
         let _ = target.finish();
     }

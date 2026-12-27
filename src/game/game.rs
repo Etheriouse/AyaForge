@@ -1,20 +1,20 @@
 use std::{
     collections::HashMap,
-    matches, println,
+    println,
     sync::{Arc, Mutex},
     time::Instant,
     vec,
 };
 
-use glam::{I64Vec3, Quat, Vec3};
+use glam::{I64Vec3, Vec3};
 use glium::{Display, glutin::surface::WindowSurface};
 use noise::{Fbm, MultiFractal, Perlin};
 use winit::keyboard::KeyCode;
 
 use crate::{
-    game::{self, Chunk, TypeBlock},
+    game::{self, Chunk},
     inputmanager::InputManager,
-    render::{Camera, Mesh, Object, Transform, Vertex},
+    render::{Camera, Object},
     renderer::Renderer,
 };
 
@@ -102,14 +102,11 @@ impl Game {
             .is_opaque()
     }
 
-    pub fn build_chunk(&mut self, pos: (i64, i64), player: (i64, i64)) {
-        let rd = self.render_distance;
-        let width = (rd * 2 + 1) as i64;
-
+    pub fn build_chunk(&mut self, pos: (i64, i64)) {
         let mut vertices = Vec::new();
         let mut indices = Vec::new();
 
-        let mut compteur: HashMap<[i64; 3], u32> = HashMap::new();
+        let mut _compteur: HashMap<[i64; 3], u32> = HashMap::new();
 
         if let Some(chunk) = &self.loaded_chunk.get(&pos) {
             let blocks = chunk.blocks();
@@ -141,6 +138,10 @@ impl Game {
 
                         indices.extend(i.into_iter().map(|n| n + base));
                         vertices.extend(v.into_iter().map(|mut s| {
+                            let c = s.position; // coin en 0/1, AVANT d'ajouter x, y, z
+                            let n = s.normal;
+                            let dir = I64Vec3::new(n[0] as i64, n[1] as i64, n[2] as i64);
+                            s.ao = self.coin_ao(look, dir, c);
                             s.position[0] += x as f32;
                             s.position[1] += y as f32;
                             s.position[2] += z as f32;
@@ -156,14 +157,45 @@ impl Game {
         }
     }
 
-    pub fn unbuild_chunk(&mut self, pos: (i32, i32)) {}
+    fn ao(cote1: bool, cote2: bool, coin: bool) -> f32 {
+        if cote1 && cote2 {
+            return 0.4;
+        }
+        let n = cote1 as u8 + cote2 as u8 + coin as u8;
+        1.0 - 0.2 * n as f32
+    }
+
+    /// look = position du bloc, dir = direction de la face, c = coin (ex. [0., 1., 1.])
+    fn coin_ao(&self, look: I64Vec3, dir: I64Vec3, c: [f32; 3]) -> f32 {
+        let s = I64Vec3::new(
+            if c[0] > 0.5 { 1 } else { -1 },
+            if c[1] > 0.5 { 1 } else { -1 },
+            if c[2] > 0.5 { 1 } else { -1 },
+        );
+
+        // les deux axes qui sont dans le plan de la face
+        let (a, b) = if dir.x != 0 {
+            (I64Vec3::new(0, s.y, 0), I64Vec3::new(0, 0, s.z))
+        } else if dir.y != 0 {
+            (I64Vec3::new(s.x, 0, 0), I64Vec3::new(0, 0, s.z))
+        } else {
+            (I64Vec3::new(s.x, 0, 0), I64Vec3::new(0, s.y, 0))
+        };
+
+        let devant = look + dir; // la couche devant la face
+        Self::ao(
+            self.is_opaque(devant + a),
+            self.is_opaque(devant + b),
+            self.is_opaque(devant + a + b),
+        )
+    }
+
+    pub fn _unbuild_chunk(&mut self, _pos: (i32, i32)) {}
 }
 
 impl Game {
     pub fn reload_chunks(&mut self) {
         let rd = self.render_distance as i64;
-        let width = (rd * 2 + 1) as i64;
-        let player = (0, 0);
 
         self.loaded_chunk.clear();
 
@@ -175,7 +207,7 @@ impl Game {
 
         for i in -rd..=rd {
             for j in -rd..=rd {
-                self.build_chunk((i, j), (0, 0));
+                self.build_chunk((i, j));
             }
         }
 
@@ -196,7 +228,8 @@ impl Game {
     }
 
     pub fn load_chunk(&mut self, pos: (i64, i64)) {
-        self.loaded_chunk.insert(pos, Chunk::new(pos, &self.noise, 0));
+        self.loaded_chunk
+            .insert(pos, Chunk::new(pos, &self.noise, 0));
     }
 }
 
@@ -215,22 +248,28 @@ impl Game {
     }
 
     pub fn input(&mut self, delta: f32) {
-        let mut toreload = false;
         {
-            let im = self.input_manager.lock().unwrap();
-            let mut dir = Vec3::new(0.0, 0.0, 0.0);
+            let mut im = self.input_manager.lock().unwrap();
+            let forward = Vec3::new(
+                self.camera.yaw.cos() as f32,
+                0.0,
+                self.camera.yaw.sin() as f32,
+            );
+            let right = forward.cross(Vec3::Y);
+
+            let mut dir = Vec3::ZERO;
             let speed = 100.0;
             if im.is_key_pressed(KeyCode::KeyA) {
-                dir.x = -1.0;
+                dir -= right;
             }
             if im.is_key_pressed(KeyCode::KeyD) {
-                dir.x = 1.0;
+                dir += right;
             }
             if im.is_key_pressed(KeyCode::KeyW) {
-                dir.z = -1.0;
+                dir += forward;
             }
             if im.is_key_pressed(KeyCode::KeyS) {
-                dir.z = 1.0;
+                dir -= forward;
             }
             if im.is_key_pressed(KeyCode::KeyE) {
                 dir.y = -1.0;
@@ -238,17 +277,13 @@ impl Game {
             if im.is_key_pressed(KeyCode::Space) {
                 dir.y = 1.0;
             }
-            dir *= delta * speed;
-            self.camera.translate(&dir);
 
-            if im.is_key_pressed(KeyCode::KeyR) {
-                toreload = true;
+            self.camera
+                .translate(&(dir.normalize_or_zero() * delta * speed)); // THE FUCKING SOLUTION TO NOT MOVE FASTER IN DIAGONAL
+
+            if !im.is_released() {
+                self.camera.rotate(std::mem::take(im.delta_mouse())); // take the value to not rotate constalty
             }
-        }
-
-        if toreload {
-            self.reload_chunks();
-            // self.build_chunk((0, 0), (0, 0));
         }
     }
 }

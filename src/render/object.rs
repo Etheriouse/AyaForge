@@ -12,7 +12,7 @@ pub struct Object {
 }
 
 impl Object {
-    pub fn new(mesh: Arc<Mesh>, transform: Transform, id: &str) -> Self {
+    pub fn _new(mesh: Arc<Mesh>, transform: Transform, id: &str) -> Self {
         Self { mesh, transform, id: id.to_string() }
     }
 }

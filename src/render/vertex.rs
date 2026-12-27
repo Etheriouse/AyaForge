@@ -6,7 +6,8 @@ pub struct Vertex {
     pub position: [f32; 3],
     pub normal: [f32; 3],
     pub uv: [f32; 2],
+    pub ao: f32,
 }
-implement_vertex!(Vertex, position, normal, uv);
+implement_vertex!(Vertex, position, normal, uv, ao);
 
 

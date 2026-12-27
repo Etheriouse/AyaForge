@@ -6,13 +6,13 @@ pub enum TypeBlock {
     Air,
     Grass,
     Dirt,
-    Sand,
+    _Sand,
     Stone,
-    Log,
+    _Log,
 
-    Leave,
+    _Leave,
 
-    Water,
+    _Water,
 }
 
 #[derive(Clone, Copy)]
@@ -27,12 +27,12 @@ impl Block {
 }
 
 impl Block {
-    pub fn is_solid(&self) -> bool {
-        !matches!(self.type_block, TypeBlock::Water | TypeBlock::Air)
+    pub fn _is_solid(&self) -> bool {
+        !matches!(self.type_block, TypeBlock::_Water | TypeBlock::Air)
     }
 
     pub fn is_opaque(&self) -> bool {
-       !matches!(self.type_block, TypeBlock::Water | TypeBlock::Leave | TypeBlock::Air)
+       !matches!(self.type_block, TypeBlock::_Water | TypeBlock::_Leave | TypeBlock::Air)
     }
 
     pub fn is_air(&self) -> bool {

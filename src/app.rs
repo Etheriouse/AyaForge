@@ -2,11 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use glium::{Display, glutin::surface::WindowSurface};
 use winit::{
-    application::ApplicationHandler,
-    event::{DeviceEvent, WindowEvent},
-    event_loop::ActiveEventLoop,
-    keyboard::PhysicalKey,
-    window::{Window, WindowId},
+    application::ApplicationHandler, dpi::PhysicalPosition, event::{DeviceEvent, ElementState, WindowEvent}, event_loop::ActiveEventLoop, keyboard::{KeyCode, PhysicalKey}, window::{CursorGrabMode, Window, WindowId},
 };
 
 use crate::{
@@ -22,6 +18,8 @@ pub struct App {
     input_manager: Option<Arc<Mutex<InputManager>>>,
     texture_manager: Option<Arc<Mutex<TextureManager>>>,
     fps: Option<FpsCounter>,
+    release: bool,
+    focus: bool,
 }
 
 impl ApplicationHandler for App {
@@ -41,7 +39,9 @@ impl ApplicationHandler for App {
         let tex = Arc::new(Mutex::new(TextureManager::new()));
         let renderer =
             pollster::block_on(Renderer::new(window.clone(), display.clone(), tex.clone()));
-        self.game = Some(Game::new(&renderer, input.clone()));
+        let mut game = Game::new(&renderer, input.clone());
+        game.reload_chunks();
+        self.game = Some(game);
 
         self.renderer = Some(renderer);
         window.request_redraw();
@@ -70,6 +70,14 @@ impl ApplicationHandler for App {
                         if let Some(fps) = fpsc.tick() {
                             window.set_title(&format!("AyaForge - {fps:.0} FPS"));
                         }
+                        if self.focus {
+                            if let Some(imr) = &mut self.input_manager {
+                                let mut im = imr.lock().unwrap();
+                                im.set_released(!(self.focus && !self.release));
+                            }
+                            set_capture(window, self.focus && !self.release);
+                            
+                        }
                     }
                 }
             }
@@ -81,9 +89,22 @@ impl ApplicationHandler for App {
                     game.camera.resize(size.width, size.height);
                 }
             }
+            WindowEvent::Focused(focus) => {
+                self.focus = focus;
+                self.release = false;
+            }
             WindowEvent::KeyboardInput { event, .. } => {
                 if let Some(im) = &mut self.input_manager {
                     if let PhysicalKey::Code(code) = event.physical_key {
+                        if code == PhysicalKey::Code(KeyCode::AltLeft) {
+                            self.release = event.state == ElementState::Pressed;
+                            if let Some(window) = &self.window {
+                                let size = window.inner_size();
+                                let centre = PhysicalPosition::new(size.width / 2, size.height / 2);
+                                let _ = window.set_cursor_position(centre);
+                            }
+                        } else {
+                        }
                         match event.state {
                             winit::event::ElementState::Pressed => im.lock().unwrap().press(code),
                             winit::event::ElementState::Released => {
@@ -122,7 +143,18 @@ impl ApplicationHandler for App {
             game.update();
         }
     }
+}
 
+fn set_capture(window: &Window, capture: bool) {
+    if capture {
+        // Locked n'existe pas partout (X11), d'où le repli sur Confined
+        let _ = window
+            .set_cursor_grab(CursorGrabMode::Locked)
+            .or_else(|_| window.set_cursor_grab(CursorGrabMode::Confined));
+    } else {
+        let _ = window.set_cursor_grab(CursorGrabMode::None);
+    }
+    window.set_cursor_visible(!capture);
 }
 
 use std::time::Instant;

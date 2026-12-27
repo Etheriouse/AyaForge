@@ -1,4 +1,3 @@
-use glam::Vec3;
 use glium::{Display, IndexBuffer, VertexBuffer, glutin::surface::WindowSurface};
 
 use crate::render::vertex::Vertex;
@@ -17,7 +16,7 @@ impl Mesh {
         }
     }
 
-    pub fn load(display: &Display<WindowSurface>, path: &str) -> Self {
+    pub fn _load(display: &Display<WindowSurface>, path: &str) -> Self {
         let mut vertices = Vec::new();
         let mut indices = Vec::new();
 
@@ -48,6 +47,7 @@ impl Mesh {
                         mesh.normals[3 * i + 2],
                     ]
                 },
+                ao: 1.0,
             }));
             indices.extend(mesh.indices.iter().map(|i| i + base));
         }

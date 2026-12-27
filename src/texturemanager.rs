@@ -26,7 +26,7 @@ impl TextureManager {
         self.textures.get(id)
     }
 
-    pub fn remove(&mut self, id: &str) {
+    pub fn _remove(&mut self, id: &str) {
         self.textures.remove(id);
     }
 }

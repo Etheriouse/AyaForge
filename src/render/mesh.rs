@@ -1,3 +1,4 @@
+use glam::Vec3;
 use glium::{Display, IndexBuffer, VertexBuffer, glutin::surface::WindowSurface};
 
 use crate::render::vertex::Vertex;

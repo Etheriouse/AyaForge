@@ -6,6 +6,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+use glam::{Mat4, Vec3, Vec4};
 use glium::{
     Display, Surface,
     glutin::surface::WindowSurface,
@@ -15,7 +16,7 @@ use glium::{
 use winit::window::Window;
 
 use crate::{
-    game::Chunk,
+    game::{self, Chunk},
     render::{Camera, Object},
     texturemanager::TextureManager,
 };
@@ -113,10 +114,18 @@ impl Renderer {
                 ..Default::default()
             },
             backface_culling: glium::draw_parameters::BackfaceCullingMode::CullClockwise,
+
             ..Default::default()
         };
 
         let (proj, view) = camera.matrix();
+        let frustum = Frustum::new(proj * view); // une fois par frame
+
+        let size = Vec3::new(
+            game::SIZE.width as f32,
+            game::SIZE.height as f32,
+            game::SIZE.lenght as f32,
+        );
 
         {
             let manager = self.textures.lock().unwrap();
@@ -135,8 +144,19 @@ impl Renderer {
                 }
             }
 
-            for (_, chunk) in chunks {
+            let (mut with, mut out) = (0, 0);
+
+            for (pos, chunk) in chunks {
                 if let Some((mesh, trans)) = chunk.vertex() {
+                    let model = trans.matrix();
+                    let a = model.transform_point3(chunk.min);
+                    let b = model.transform_point3(chunk.max);
+
+                    if !frustum.contains_box(a.min(b), a.max(b)) {
+                        out+=1;
+                        continue;
+                    }
+                    with += 1;
                     if let Some(tex) = manager.get("atlas") {
                         let sample = tex
                             .sampled()
@@ -152,7 +172,47 @@ impl Renderer {
                     }
                 }
             }
+
+            println!("chunk draw with {} without {}", with, out);
         }
         let _ = target.finish();
+    }
+}
+
+pub struct Frustum {
+    planes: [Vec4; 6],
+}
+
+impl Frustum {
+    pub fn new(view_proj: Mat4) -> Self {
+        let (r0, r1, r2, r3) = (
+            view_proj.row(0),
+            view_proj.row(1),
+            view_proj.row(2),
+            view_proj.row(3),
+        );
+        Self {
+            planes: [
+                r3 + r0,
+                r3 - r0, // gauche, droite
+                r3 + r1,
+                r3 - r1, // bas, haut
+                r3 + r2,
+                r3 - r2, // near, far
+            ],
+        }
+    }
+
+    /// Boîte alignée sur les axes, de `min` à `max`
+    pub fn contains_box(&self, min: Vec3, max: Vec3) -> bool {
+        self.planes.iter().all(|p| {
+            // le coin le plus avancé dans la direction du plan
+            let corner = Vec3::new(
+                if p.x >= 0.0 { max.x } else { min.x },
+                if p.y >= 0.0 { max.y } else { min.y },
+                if p.z >= 0.0 { max.z } else { min.z },
+            );
+            p.truncate().dot(corner) + p.w >= 0.0
+        })
     }
 }

@@ -25,11 +25,13 @@ const SX: usize = 16;
 const SY: usize = 128;
 const SZ: usize = 16;
 
-
 pub struct Chunk {
     origin: I64Vec3,
     pub render_content: Option<(Mesh, Transform)>,
     blocks: Vec<Vec<Vec<Block>>>,
+
+    pub min: Vec3,
+    pub max: Vec3,
 }
 
 impl Chunk {
@@ -38,6 +40,8 @@ impl Chunk {
             origin: I64Vec3::new(pos.0 * SIZE.width as i64, 0, pos.1 * SIZE.lenght as i64),
             render_content: None,
             blocks: Self::generate(pos, noise, seed),
+            max: Vec3::ZERO,
+            min: Vec3::ZERO,
         }
     }
 
@@ -93,6 +97,16 @@ impl Chunk {
         ));
 
         transform.scale(&Vec3::new(f, f, f));
+
+        let (min, max) = vertices.iter().fold(
+            (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
+            |(min, max), v| {
+                let p = Vec3::from_array(v.position);
+                (min.min(p), max.max(p))
+            },
+        );
+        self.max = max;
+        self.min = min;
 
         self.render_content = Some((mesh, transform));
     }

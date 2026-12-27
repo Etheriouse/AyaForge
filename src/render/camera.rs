@@ -6,11 +6,11 @@ pub struct Camera {
     vertical_fov: f32,
     aspect: f32,
     near: f32,
-    far: f32,
-    pos: Vec3,
+    pub far: f32,
+    pub pos: Vec3,
     look: Vec3,
-    pub(crate) yaw: f64,
-    pitch: f64,
+    pub yaw: f64,
+    pub pitch: f64,
 }
 
 impl Camera {

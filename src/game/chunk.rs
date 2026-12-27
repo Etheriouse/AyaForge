@@ -18,11 +18,11 @@ pub struct ChunkSize {
 pub const SIZE: ChunkSize = ChunkSize {
     width: 16,
     lenght: 16,
-    height: 128,
+    height: 256,
 };
 
 const SX: usize = 16;
-const SY: usize = 128;
+const SY: usize = 256;
 const SZ: usize = 16;
 
 pub struct Chunk {

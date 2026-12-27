@@ -61,7 +61,7 @@ impl ApplicationHandler for App {
             WindowEvent::RedrawRequested => {
                 if let Some(renderer) = &mut self.renderer {
                     if let Some(game) = &mut self.game {
-                        renderer.render(game.objects(), game.chunks(), &game.camera());
+                        renderer.render(game);
                     }
                 }
                 if let Some(window) = &self.window {

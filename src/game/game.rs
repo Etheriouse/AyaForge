@@ -14,9 +14,11 @@ use winit::keyboard::KeyCode;
 use crate::{
     game::{self, Chunk},
     inputmanager::InputManager,
-    render::{Camera, Object},
+    render::{Camera, Mesh, Object, Transform},
     renderer::Renderer,
 };
+
+pub const DAY_DURATION_S: f32 = 60.0 * 24.0; // secondes pour un tour complet
 
 pub struct Game {
     objects_: Vec<Object>,
@@ -25,8 +27,10 @@ pub struct Game {
     input_manager: Arc<Mutex<InputManager>>,
     render_distance: u32,
     pub camera: Camera,
-
+    daytime: f32,
+    gametime: u128,
     noise: Fbm<Perlin>,
+    start: Instant,
     last: Instant,
 }
 
@@ -36,8 +40,14 @@ impl Game {
 
         let render_distance = 16;
 
+        let trans = Transform::new();
+
         Self {
-            objects_: vec![],
+            objects_: vec![Object::_new(
+                Mesh::_load(&renderer.display, "assets/objects/maxwell.obj").into(),
+                trans,
+                "dingus",
+            )],
             loaded_chunk: HashMap::new(),
             camera: Camera::new(
                 60.0,
@@ -52,6 +62,9 @@ impl Game {
             render_distance,
             display: renderer.display.clone(),
             noise: Fbm::<Perlin>::new(0).set_octaves(5),
+            daytime: 0.5,
+            gametime: 0,
+            start: Instant::now(),
         }
     }
 }
@@ -67,6 +80,11 @@ impl Game {
 
     pub fn camera(&self) -> &Camera {
         &self.camera
+    }
+
+    pub fn sun_dir(&self) -> Vec3 {
+        let angle = self.daytime / game::DAY_DURATION_S * std::f32::consts::TAU;
+        Vec3::new(angle.cos(), angle.sin(), 0.3).normalize()
     }
 }
 
@@ -219,12 +237,6 @@ impl Game {
             .sum();
 
         println!("{triangles} triangles");
-
-        // for c in &self.loaded_chunk {
-        //     if let Some(cc) = c {
-        //         println!("{:?}", cc.origin());
-        //     }
-        // }
     }
 
     pub fn load_chunk(&mut self, pos: (i64, i64)) {
@@ -242,9 +254,13 @@ impl Game {
     }
 
     pub fn process(&mut self, delta: f32) {
+        let light = self.sun_dir() * 2000.0;
         for obj in &mut self.objects_ {
-            obj.transform.rotate(Vec3::Y, delta * 3.0);
+            obj.transform.rotate(Vec3::Y, delta * 12.0);
+            obj.transform.translate(&light);
         }
+        self.gametime = self.start.elapsed().as_millis();
+        self.daytime = (self.gametime as f64 / 1000.0) as f32 % DAY_DURATION_S;
     }
 
     pub fn input(&mut self, delta: f32) {

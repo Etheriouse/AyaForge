@@ -1,5 +1,4 @@
 use std::{
-    collections::HashMap,
     fs, io,
     path::{Path, PathBuf},
     println,
@@ -9,15 +8,16 @@ use std::{
 use glam::{Mat4, Vec3, Vec4};
 use glium::{
     Display, Surface,
+    framebuffer::SimpleFrameBuffer,
     glutin::surface::WindowSurface,
+    texture::DepthTexture2d,
     uniform,
     uniforms::{MagnifySamplerFilter, MinifySamplerFilter},
 };
 use winit::window::Window;
 
 use crate::{
-    game::{Chunk},
-    render::{Camera, Object},
+    game::{self, Game},
     texturemanager::TextureManager,
 };
 
@@ -26,7 +26,8 @@ pub struct Renderer {
     pub display: Arc<Display<WindowSurface>>,
     pub textures: Arc<Mutex<TextureManager>>,
     shaders: glium::Program,
-    t: f32,
+    shadow_shaders: glium::Program,
+    shadow_map: DepthTexture2d,
 }
 
 impl Renderer {
@@ -38,9 +39,17 @@ impl Renderer {
         let vertex = fs::read_to_string("src/shaders/vertex.glsl")
             .expect("Error during load of vertex shader");
         let fragment = fs::read_to_string("src/shaders/fragment.glsl")
-            .expect("Error during load of vertex shader");
+            .expect("Error during load of fragment shader");
         let shaders = glium::Program::from_source(display.as_ref(), &vertex, &fragment, None)
             .expect("Error during load shaders");
+
+        let shadow_vertex = fs::read_to_string("src/shaders/shadow_vertex.glsl")
+            .expect("Error during load of shadow vertex shader");
+        let shadow_fragment = fs::read_to_string("src/shaders/shadow_fragment.glsl")
+            .expect("Error during load of shadow fragment shader");
+        let shadow_shaders =
+            glium::Program::from_source(display.as_ref(), &shadow_vertex, &shadow_fragment, None)
+                .expect("Error during load shadow shaders");
 
         let mut files = Vec::new();
         Self::list_files(Path::new("assets"), &mut files)
@@ -61,12 +70,15 @@ impl Renderer {
             println!("{:?}", tex);
         }
 
+        let shadow_map = DepthTexture2d::empty(display.as_ref(), 4096, 4096).unwrap();
+
         Self {
             _window: window,
             display,
             textures,
             shaders,
-            t: 0.0,
+            shadow_map,
+            shadow_shaders,
         }
     }
 
@@ -95,17 +107,11 @@ impl Renderer {
         self.display.get_framebuffer_dimensions()
     }
 
-    pub fn render(
-        &mut self,
-        objects: &[Object],
-        chunks: &HashMap<(i64, i64), Chunk>,
-        camera: &Camera,
-    ) {
-        self.t += 0.02;
+    pub fn render(&mut self, game: &mut Game) {
+        let objects = game.objects();
+        let chunks = game.chunks();
+        let camera = game.camera();
         let mut target = self.display.draw();
-        target.clear_color_and_depth((0.01, 0.01, 0.01, 1.0), 1.0);
-
-        let light = [2000.0, 2000.0, -50.5f32];
 
         let params = glium::DrawParameters {
             depth: glium::Depth {
@@ -117,6 +123,55 @@ impl Renderer {
 
             ..Default::default()
         };
+
+        let sun_dir = game.sun_dir();
+
+        let ciel = couleur_ciel(sun_dir.y);
+        target.clear_color_and_depth((ciel.x, ciel.y, ciel.z, 1.0), 1.0);
+
+        let h = game::SIZE.height as f32;
+        let center = Vec3::new(
+            (camera.pos.x / 16.0).floor() * 16.0,
+            h / 2.0,
+            (camera.pos.z / 16.0).floor() * 16.0,
+        );
+
+        let d = 200.0 + h / 2.0; // demi-largeur de la boîte
+        let dist = d * 2.0; // recul du soleil
+
+        let sun_proj = glam::camera::rh::proj::opengl::orthographic(-d, d, -d, d, 1.0, dist * 2.0);
+        let sun_view =
+            glam::camera::rh::view::look_at_mat4(center + sun_dir * dist, center, Vec3::Y);
+        let jour = (sun_dir.y * 4.0).clamp(0.0, 1.0); // uniform "jour"
+
+        let light_mat = sun_proj * sun_view;
+        let light_vp = light_mat.to_cols_array_2d();
+        let sun_frustum = Frustum::new(light_mat);
+        {
+            let mut fb =
+                SimpleFrameBuffer::depth_only(self.display.as_ref(), &self.shadow_map).unwrap();
+            fb.clear_depth(1.0);
+
+            for (_, chunk) in chunks {
+                if let Some((mesh, trans)) = chunk.vertex() {
+                    let model = trans.matrix();
+                    let a = model.transform_point3(chunk.min);
+                    let b = model.transform_point3(chunk.max);
+
+                    if !sun_frustum.contains_box(a.min(b), a.max(b)) {
+                        continue;
+                    }
+                    fb.draw(
+                        &mesh.vertices,
+                        &mesh.indices,
+                        &self.shadow_shaders,
+                        &uniform! {model: trans.matrix().to_cols_array_2d(), light_vp: light_vp },
+                        &params,
+                    )
+                    .unwrap();
+                }
+            }
+        }
 
         let (proj, view) = camera.matrix();
         let frustum = Frustum::new(proj * view); // une fois par frame
@@ -131,7 +186,7 @@ impl Renderer {
                         &mesh.vertices,
                         &mesh.indices,
                         &self.shaders,
-                        &uniform! {model: obj.transform.matrix().to_cols_array_2d(), proj: proj.to_cols_array_2d(), view: view.to_cols_array_2d(), u_light: light, tex: tex },
+                        &uniform! {model: obj.transform.matrix().to_cols_array_2d(), proj: proj.to_cols_array_2d(), view: view.to_cols_array_2d(), u_light: sun_dir.to_array(), tex: tex },
                         &params,
                     )
                     .unwrap()
@@ -152,13 +207,24 @@ impl Renderer {
                             .sampled()
                             .magnify_filter(MagnifySamplerFilter::Nearest)
                             .minify_filter(MinifySamplerFilter::Nearest);
-                        target.draw(
+                        let shadow_map = self
+                            .shadow_map
+                            .sampled()
+                            .magnify_filter(MagnifySamplerFilter::Nearest)
+                            .minify_filter(MinifySamplerFilter::Nearest)
+                            .wrap_function(glium::uniforms::SamplerWrapFunction::Clamp);
+
+                        let uniforms = uniform! {model: trans.matrix().to_cols_array_2d(), proj: proj.to_cols_array_2d(), view: view.to_cols_array_2d(), u_light: sun_dir.to_array(), tex: sample, shadow_map: shadow_map, light_vp: light_vp, shadow_bias: 0.2 / (dist * 2.0), jour: jour};
+
+                        target
+                            .draw(
                                 &mesh.vertices,
                                 &mesh.indices,
                                 &self.shaders,
-                                &uniform! {model: trans.matrix().to_cols_array_2d(), proj: proj.to_cols_array_2d(), view: view.to_cols_array_2d(), u_light: light, tex: sample},
+                                &uniforms,
                                 &params,
-                            ).unwrap();
+                            )
+                            .unwrap();
                     }
                 }
             }
@@ -205,4 +271,21 @@ impl Frustum {
             p.truncate().dot(corner) + p.w >= 0.0
         })
     }
+}
+
+fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn couleur_ciel(sun_y: f32) -> Vec3 {
+    let nuit = Vec3::new(0.02, 0.02, 0.04);
+    let bleu = Vec3::new(0.45, 0.7, 1.0);
+    let orange = Vec3::new(1.0, 0.55, 0.2);
+
+    let jour = smoothstep(-0.15, 0.25, sun_y);
+    // 1.0 quand le soleil est à l'horizon, 0.0 quand il en est loin
+    let crepuscule = 1.0 - smoothstep(0.0, 0.35, sun_y.abs());
+
+    nuit.lerp(bleu, jour).lerp(orange, crepuscule)
 }

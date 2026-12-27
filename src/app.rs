@@ -21,6 +21,7 @@ pub struct App {
     game: Option<Game>,
     input_manager: Option<Arc<Mutex<InputManager>>>,
     texture_manager: Option<Arc<Mutex<TextureManager>>>,
+    fps: Option<FpsCounter>,
 }
 
 impl ApplicationHandler for App {
@@ -35,18 +36,21 @@ impl ApplicationHandler for App {
 
         let window = Arc::new(w);
         let display = Arc::new(d);
+        let input = Arc::new(Mutex::new(InputManager::new()));
 
         let tex = Arc::new(Mutex::new(TextureManager::new()));
         let renderer =
             pollster::block_on(Renderer::new(window.clone(), display.clone(), tex.clone()));
-        self.game = Some(Game::new(&renderer, 13));
+        self.game = Some(Game::new(&renderer, input.clone()));
 
         self.renderer = Some(renderer);
         window.request_redraw();
         self.window = Some(window);
         self.display = Some(display);
-        self.input_manager = Some(Arc::new(Mutex::new(InputManager::new())));
         self.texture_manager = Some(tex);
+        self.input_manager = Some(input);
+
+        self.fps = Some(FpsCounter::new());
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
@@ -57,11 +61,16 @@ impl ApplicationHandler for App {
             WindowEvent::RedrawRequested => {
                 if let Some(renderer) = &mut self.renderer {
                     if let Some(game) = &mut self.game {
-                        renderer.render(game.objects(), &game.camera());
+                        renderer.render(game.objects(), game.chunks(), &game.camera());
                     }
                 }
                 if let Some(window) = &self.window {
                     window.request_redraw();
+                    if let Some(fpsc) = &mut self.fps {
+                        if let Some(fps) = fpsc.tick() {
+                            window.set_title(&format!("AyaForge - {fps:.0} FPS"));
+                        }
+                    }
                 }
             }
             WindowEvent::Resized(size) => {
@@ -84,15 +93,14 @@ impl ApplicationHandler for App {
                     }
                 }
             }
-            WindowEvent::CursorMoved { position, .. } => {}
             _ => (),
         }
     }
 
     fn device_event(
         &mut self,
-        event_loop: &ActiveEventLoop,
-        device_id: winit::event::DeviceId,
+        _event_loop: &ActiveEventLoop,
+        _device_id: winit::event::DeviceId,
         event: winit::event::DeviceEvent,
     ) {
         match event {
@@ -104,7 +112,7 @@ impl ApplicationHandler for App {
                     }
                 }
             }
-            DeviceEvent::MouseWheel { delta } => todo!(),
+            // DeviceEvent::MouseWheel { delta } => todo!(),
             _ => (),
         }
     }
@@ -113,5 +121,35 @@ impl ApplicationHandler for App {
         if let Some(game) = &mut self.game {
             game.update();
         }
+    }
+
+}
+
+use std::time::Instant;
+
+pub struct FpsCounter {
+    debut: Instant,
+    frames: u32,
+}
+
+impl FpsCounter {
+    pub fn new() -> Self {
+        Self {
+            debut: Instant::now(),
+            frames: 0,
+        }
+    }
+
+    /// À appeler une fois par image. Renvoie les FPS une fois par seconde.
+    pub fn tick(&mut self) -> Option<f32> {
+        self.frames += 1;
+        let ecoule = self.debut.elapsed().as_secs_f32();
+        if ecoule < 1.0 {
+            return None;
+        }
+
+        let fps = self.frames as f32 / ecoule;
+        *self = Self::new();
+        Some(fps)
     }
 }

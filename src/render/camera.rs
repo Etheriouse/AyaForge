@@ -1,4 +1,4 @@
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 
 pub struct Camera {
     vertical_fov: f32,
@@ -34,5 +34,10 @@ impl Camera {
 
     pub fn resize(&mut self, width: u32, height: u32) {
         self.aspect = width as f32 / height as f32;
+    }
+
+    pub fn translate(&mut self, mv: &Vec3) {
+        self.pos += *mv;
+        self.look += *mv;
     }
 }

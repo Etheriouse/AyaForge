@@ -4,12 +4,10 @@ use crate::app::App;
 
 mod app;
 mod game;
-mod chunk;
 mod renderer;
 mod render;
 mod inputmanager;
 mod texturemanager;
-
 
 fn main() {
     println!("Hello, world!");

@@ -1,14 +1,21 @@
 use std::{
+    collections::HashMap,
     fs, io,
     path::{Path, PathBuf},
     println,
     sync::{Arc, Mutex},
 };
 
-use glium::{Display, Surface, glutin::surface::WindowSurface, uniform};
+use glium::{
+    Display, Surface,
+    glutin::surface::WindowSurface,
+    uniform,
+    uniforms::{MagnifySamplerFilter, MinifySamplerFilter},
+};
 use winit::window::Window;
 
 use crate::{
+    game::Chunk,
     render::{Camera, Object},
     texturemanager::TextureManager,
 };
@@ -87,10 +94,15 @@ impl Renderer {
         self.display.get_framebuffer_dimensions()
     }
 
-    pub fn render(&mut self, objects: &[Object], camera: &Camera) {
+    pub fn render(
+        &mut self,
+        objects: &[Object],
+        chunks: &HashMap<(i64, i64), Chunk>,
+        camera: &Camera,
+    ) {
         self.t += 0.02;
         let mut target = self.display.draw();
-        target.clear_color_and_depth((0.0, 0.0, 0.0, 1.0), 1.0);
+        target.clear_color_and_depth((0.01, 0.01, 0.01, 1.0), 1.0);
 
         let light = [2000.0, 2000.0, -50.5f32];
 
@@ -120,6 +132,24 @@ impl Renderer {
                         &params,
                     )
                     .unwrap()
+                }
+            }
+
+            for (_, chunk) in chunks {
+                if let Some((mesh, trans)) = chunk.vertex() {
+                    if let Some(tex) = manager.get("atlas") {
+                        let sample = tex
+                            .sampled()
+                            .magnify_filter(MagnifySamplerFilter::Nearest)
+                            .minify_filter(MinifySamplerFilter::Nearest);
+                        target.draw(
+                                &mesh.vertices,
+                                &mesh.indices,
+                                &self.shaders,
+                                &uniform! {model: trans.matrix().to_cols_array_2d(), proj: proj.to_cols_array_2d(), view: view.to_cols_array_2d(), u_light: light, tex: sample},
+                                &params,
+                            ).unwrap();
+                    }
                 }
             }
         }

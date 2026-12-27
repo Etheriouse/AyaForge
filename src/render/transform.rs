@@ -1,4 +1,4 @@
-use glam::{Vec3, Quat, Mat4};
+use glam::{Mat4, Quat, Vec3};
 
 pub struct Transform {
     pub position: Vec3,
@@ -24,5 +24,13 @@ impl Transform {
     pub fn rotate(&mut self, axis: Vec3, angle: f32) {
         let delta = Quat::from_axis_angle(axis.normalize(), angle);
         self.rotation = (self.rotation * delta).normalize();
+    }
+
+    pub fn translate(&mut self, of: &Vec3) {
+        self.position = *of;
+    }
+
+    pub fn scale(&mut self, of: &Vec3) {
+        self.scale = *of;
     }
 }

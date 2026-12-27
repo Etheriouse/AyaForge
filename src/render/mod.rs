@@ -3,6 +3,7 @@ mod object;
 mod transform;
 mod vertex;
 mod camera;
+mod block;
 
 pub use vertex::Vertex;
 pub use object::Object;

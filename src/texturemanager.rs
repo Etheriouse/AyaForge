@@ -1,4 +1,4 @@
-use std::{collections::HashMap, io::Cursor};
+use std::{collections::HashMap};
 
 use glium::{Display, Texture2d, glutin::surface::WindowSurface};
 
@@ -15,9 +15,9 @@ impl TextureManager {
     }
 
     pub fn register(&mut self, display: &Display<WindowSurface>, id: &str, path: &str) {
-        let img = image::open(path).unwrap().to_rgb8();
+        let img = image::open(path).unwrap().to_rgba8();
         let size = img.dimensions();
-        let image = glium::texture::RawImage2d::from_raw_rgb_reversed(&img.into_raw(), size);
+        let image = glium::texture::RawImage2d::from_raw_rgba_reversed(&img.into_raw(), size);
         let tex = glium::texture::Texture2d::new(display, image).unwrap();
         self.textures.insert(id.to_string(), tex);
     }

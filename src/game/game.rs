@@ -8,6 +8,7 @@ use std::{
 
 use glam::{I64Vec3, Quat, Vec3};
 use glium::{Display, glutin::surface::WindowSurface};
+use noise::{Fbm, MultiFractal, Perlin};
 use winit::keyboard::KeyCode;
 
 use crate::{
@@ -25,6 +26,7 @@ pub struct Game {
     render_distance: u32,
     pub camera: Camera,
 
+    noise: Fbm<Perlin>,
     last: Instant,
 }
 
@@ -49,6 +51,7 @@ impl Game {
             input_manager: manager,
             render_distance,
             display: renderer.display.clone(),
+            noise: Fbm::<Perlin>::new(0).set_octaves(5),
         }
     }
 }
@@ -193,7 +196,7 @@ impl Game {
     }
 
     pub fn load_chunk(&mut self, pos: (i64, i64)) {
-        self.loaded_chunk.insert(pos, Chunk::new(pos, 0));
+        self.loaded_chunk.insert(pos, Chunk::new(pos, &self.noise, 0));
     }
 }
 

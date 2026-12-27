@@ -2,6 +2,7 @@ use std::vec;
 
 use glam::{I64Vec3, Vec3};
 use glium::{Display, glutin::surface::WindowSurface};
+use noise::{Fbm, NoiseFn, Perlin};
 
 use crate::{
     game::{self, Block, TypeBlock},
@@ -17,8 +18,13 @@ pub struct ChunkSize {
 pub const SIZE: ChunkSize = ChunkSize {
     width: 16,
     lenght: 16,
-    height: 32,
+    height: 128,
 };
+
+const SX: usize = 16;
+const SY: usize = 128;
+const SZ: usize = 16;
+
 
 pub struct Chunk {
     origin: I64Vec3,
@@ -27,32 +33,38 @@ pub struct Chunk {
 }
 
 impl Chunk {
-    pub fn new(pos: (i64, i64), seed: u64) -> Self {
+    pub fn new(pos: (i64, i64), noise: &Fbm<Perlin>, seed: u64) -> Self {
         Self {
-            origin: I64Vec3::new(pos.0*SIZE.width as i64, 0, pos.1*SIZE.lenght as i64),
+            origin: I64Vec3::new(pos.0 * SIZE.width as i64, 0, pos.1 * SIZE.lenght as i64),
             render_content: None,
-            blocks: Self::generate(pos, seed),
+            blocks: Self::generate(pos, noise, seed),
         }
     }
 
-    pub fn generate(pos: (i64, i64), seed: u64) -> Vec<Vec<Vec<Block>>> {
-        let mut content: Vec<Vec<Vec<Block>>> = Vec::new();
+    pub fn generate(pos: (i64, i64), noise: &Fbm<Perlin>, seed: u64) -> Vec<Vec<Vec<Block>>> {
+        let mut content =
+            vec![
+                vec![vec![Block::new(TypeBlock::Air); SIZE.lenght as usize]; SIZE.width as usize];
+                SIZE.height as usize
+            ];
 
-        for y in 0..game::SIZE.height as usize {
-            content.push(Vec::new());
-            for x in 0..game::SIZE.width as usize {
-                content[y].push(Vec::new());
-                for z in 0..game::SIZE.lenght as usize {
-                    if y > 5 {
-                        content[y][x].push(Block::new(TypeBlock::Air));
-                    }  else {
-                        if x == 0 || z == 0 || x == (SIZE.width-1).try_into().unwrap() || z == (SIZE.lenght-1).try_into().unwrap() {
-                            content[y][x].push(Block::new(TypeBlock::Sand));
+        let (cx, cz) = pos;
 
-                        } else {
-                            content[y][x].push(Block::new(TypeBlock::Grass));
-                        }
-                    }
+        for x in 0..game::SIZE.width as usize {
+            for z in 0..game::SIZE.lenght as usize {
+                let wx = cx * SX as i64 + x as i64;
+                let wz = cz * SZ as i64 + z as i64;
+                let n = noise.get([wx as f64 * 0.01, wz as f64 * 0.01]);
+                let h = (64.0 + n * 30.0).clamp(1.0, (SY - 1) as f64) as usize;
+
+                for y in 0..=h {
+                    content[y][x][z] = if y == h {
+                        Block::new(TypeBlock::Grass)
+                    } else if y + 4 > h {
+                        Block::new(TypeBlock::Dirt)
+                    } else {
+                        Block::new(TypeBlock::Stone)
+                    };
                 }
             }
         }
@@ -75,15 +87,14 @@ impl Chunk {
         let f = 5.0;
 
         transform.translate(&Vec3::new(
-            self.origin.x as f32*f,
-            self.origin.y as f32*f,
-            self.origin.z as f32*f,
+            self.origin.x as f32 * f,
+            self.origin.y as f32 * f,
+            self.origin.z as f32 * f,
         ));
 
         transform.scale(&Vec3::new(f, f, f));
 
         self.render_content = Some((mesh, transform));
-    
     }
 
     pub fn unbuild_chunk(&mut self) {

@@ -5,6 +5,7 @@ use std::matches;
 pub enum TypeBlock {
     Air,
     Grass,
+    Dirt,
     Sand,
     Stone,
     Log,

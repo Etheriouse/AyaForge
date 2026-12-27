@@ -53,8 +53,10 @@ impl Block {
     fn tile(&self, dir: I64Vec3) -> (u32, u32) {
         match (&self.type_block, dir) {
             (TypeBlock::Grass, I64Vec3::Y) => (0, 0),
-            (TypeBlock::Grass, I64Vec3::NEG_Y) => (0, 2), // terre
+            (TypeBlock::Grass, I64Vec3::NEG_Y) => (0, 2),
             (TypeBlock::Grass, _) => (0, 1),
+
+            (TypeBlock::Dirt, _) => (0, 2),
 
             (TypeBlock::Log, I64Vec3::Y | I64Vec3::NEG_Y) => (0, 4),
             (TypeBlock::Log, _) => (0, 3),

@@ -202,6 +202,7 @@ impl Renderer {
                     if !frustum.contains_box(a.min(b), a.max(b)) {
                         continue;
                     }
+                    // println!("chunk : {} indices, atlas : {}", mesh.indices.len(), manager.get("atlas").is_some());
                     if let Some(tex) = manager.get("atlas") {
                         let sample = tex
                             .sampled()

@@ -86,7 +86,7 @@ impl Block {
         }
     }
 
-    fn tile_uvs((col, row): (u32, u32)) -> [[f32; 2]; 4] {
+    pub fn tile_uvs((col, row): (u32, u32)) -> [[f32; 2]; 4] {
         let (w, h) = (1.0 / ATLAS_COLS as f32, 1.0 / ATLAS_ROWS as f32);
         let (u0, v0) = (col as f32 * w, row as f32 * h);
         let (u1, v1) = (u0 + w, v0 + h);

@@ -1,5 +1,9 @@
 use std::{
-    collections::HashMap, matches, println, sync::{Arc, Mutex}, time::{Instant, SystemTime, UNIX_EPOCH}, vec,
+    collections::HashMap,
+    matches, println,
+    sync::{Arc, Mutex},
+    time::{Instant, SystemTime, UNIX_EPOCH},
+    vec,
 };
 
 use glam::{I64Vec3, Vec3};
@@ -34,7 +38,7 @@ impl Game {
     pub fn new(renderer: &Renderer, manager: Arc<Mutex<InputManager>>) -> Self {
         let (w, h) = renderer.size();
 
-        let render_distance = 16;
+        let render_distance = 80;
 
         let trans = Transform::new();
 
@@ -50,14 +54,20 @@ impl Game {
                 w as f32 / h as f32,
                 1.0,
                 10000.0,
-                Vec3::new(160.0, 300.0, 480.0),
-                Vec3::ZERO,
+                Vec3::new(40.0, 600.0, 250.0), // au-dessus du terrain
+                Vec3::new(40.0, 315.0, 40.0),  // le milieu du chunk (0, 0)
             ),
             last: Instant::now(),
             input_manager: manager,
             render_distance,
             display: renderer.display.clone(),
-            noise: Fbm::<Perlin>::new(SystemTime::now().duration_since(UNIX_EPOCH).expect("error creation seed").as_secs() as u32).set_octaves(5),
+            noise: Fbm::<Perlin>::new(
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .expect("error creation seed")
+                    .as_secs() as u32,
+            )
+            .set_octaves(5),
             daytime: 0.5,
             gametime: 0,
             start: Instant::now(),
@@ -94,137 +104,34 @@ pub const FACES: [I64Vec3; 6] = [
 ];
 
 impl Game {
-    pub fn is_opaque(&self, look: I64Vec3) -> bool {
-        let w = game::SIZE.width as i64;
-        let h = game::SIZE.height as i64;
-        let l = game::SIZE.lenght as i64;
-
-        if look.y < 0 {
-            return true; // sous le monde : plein, donc pas de dessous
-        }
-        if look.y >= h {
-            return false; // ciel : air, donc le dessus est dessiné
-        }
-
-        let chunk_pos = (look.x.div_euclid(w), look.z.div_euclid(l));
-        let Some(chunk) = self.loaded_chunk.get(&chunk_pos) else {
-            return false; // hors du monde : air, donc les bords sont dessinés
-        };
-
-        chunk.blocks()[look.y as usize][look.x.rem_euclid(w) as usize]
-            [look.z.rem_euclid(l) as usize]
-            .is_opaque()
-    }
-
-    pub fn type_at(&self, look: I64Vec3) -> Option<TypeBlock> {
-        let w = game::SIZE.width as i64;
-        let h = game::SIZE.height as i64;
-        let l = game::SIZE.lenght as i64;
-
-        if look.y < 0 || look.y >= h {
-            return None;
-        }
-
-        let chunk_pos = (look.x.div_euclid(w), look.z.div_euclid(l));
-        let chunk = self.loaded_chunk.get(&chunk_pos)?;
-
-        Some(
-            chunk.blocks()[look.y as usize][look.x.rem_euclid(w) as usize]
-                [look.z.rem_euclid(l) as usize]
-                .type_block,
-        )
-    }
-
     pub fn build_chunk(&mut self, pos: (i64, i64)) {
-        let mut vertices = Vec::new();
-        let mut indices = Vec::new();
+        // if let Some(chunk) = &self.loaded_chunk.get(&pos) {
+        //     let blocks = chunk.height_map();
+        //     for x in 0..game::SIZE.width as usize {
+        //         for z in 0..game::SIZE.lenght as usize {
+        //             let height = &blocks[x][z];
 
-        let mut _compteur: HashMap<[i64; 3], u32> = HashMap::new();
+        //             let (mut v, mut i) = chunk.geometrie();
+        //             let base = vertices.len() as u32;
 
-        if let Some(chunk) = &self.loaded_chunk.get(&pos) {
-            let blocks = chunk.blocks();
-            for y in 0..game::SIZE.height as usize {
-                for x in 0..game::SIZE.width as usize {
-                    for z in 0..game::SIZE.lenght as usize {
-                        let block = &blocks[y][x][z];
-                        if block.is_air() {
-                            continue;
-                        }
-                        let look = I64Vec3::new(
-                            x as i64 + pos.0 * game::SIZE.width as i64,
-                            y as i64,
-                            z as i64 + pos.1 * game::SIZE.lenght as i64,
-                        );
-                        let mut what_dir = Vec::new();
-                        let fusionne =
-                            matches!(block.type_block, TypeBlock::Leave | TypeBlock::Water);
-
-                        for dir in FACES {
-                            let voisin = look + dir;
-                            if self.is_opaque(voisin) {
-                                continue;
-                            }
-                            if fusionne && self.type_at(voisin) == Some(block.type_block) {
-                                continue;
-                            }
-                            what_dir.push(dir);
-                        }
-
-                        let (v, i) = block.mesh(&what_dir);
-                        let base = vertices.len() as u32;
-
-                        indices.extend(i.into_iter().map(|n| n + base));
-                        vertices.extend(v.into_iter().map(|mut s| {
-                            let c = s.position; // coin en 0/1, AVANT d'ajouter x, y, z
-                            let n = s.normal;
-                            let dir = I64Vec3::new(n[0] as i64, n[1] as i64, n[2] as i64);
-                            s.ao = self.coin_ao(look, dir, c);
-                            s.position[0] += x as f32;
-                            s.position[1] += y as f32;
-                            s.position[2] += z as f32;
-                            s
-                        }));
-                    }
-                }
-            }
-        }
+        //             indices.extend(i.into_iter().map(|n| n + base));
+        //             vertices.extend(v.into_iter().map(|mut s| {
+        //                 let c = s.position; // coin en 0/1, AVANT d'ajouter x, y, z
+        //                 let n = s.normal;
+        //                 let dir = I64Vec3::new(n[0] as i64, n[1] as i64, n[2] as i64);
+        //                 s.position[0] += x as f32;
+        //                 s.position[1] += *height;
+        //                 s.position[2] += z as f32;
+        //                 s
+        //             }));
+        //         }
+        //     }
+        // }
 
         if let Some(chunk) = self.loaded_chunk.get_mut(&pos) {
+            let (vertices, indices) = chunk.geometrie();
             chunk.build_chunk(&self.display, &vertices, &indices);
         }
-    }
-
-    fn ao(cote1: bool, cote2: bool, coin: bool) -> f32 {
-        if cote1 && cote2 {
-            return 0.4;
-        }
-        let n = cote1 as u8 + cote2 as u8 + coin as u8;
-        1.0 - 0.2 * n as f32
-    }
-
-    /// look = position du bloc, dir = direction de la face, c = coin (ex. [0., 1., 1.])
-    fn coin_ao(&self, look: I64Vec3, dir: I64Vec3, c: [f32; 3]) -> f32 {
-        let s = I64Vec3::new(
-            if c[0] > 0.5 { 1 } else { -1 },
-            if c[1] > 0.5 { 1 } else { -1 },
-            if c[2] > 0.5 { 1 } else { -1 },
-        );
-
-        // les deux axes qui sont dans le plan de la face
-        let (a, b) = if dir.x != 0 {
-            (I64Vec3::new(0, s.y, 0), I64Vec3::new(0, 0, s.z))
-        } else if dir.y != 0 {
-            (I64Vec3::new(s.x, 0, 0), I64Vec3::new(0, 0, s.z))
-        } else {
-            (I64Vec3::new(s.x, 0, 0), I64Vec3::new(0, s.y, 0))
-        };
-
-        let devant = look + dir; // la couche devant la face
-        Self::ao(
-            self.is_opaque(devant + a),
-            self.is_opaque(devant + b),
-            self.is_opaque(devant + a + b),
-        )
     }
 
     pub fn _unbuild_chunk(&mut self, _pos: (i32, i32)) {}

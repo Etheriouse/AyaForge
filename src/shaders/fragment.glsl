@@ -47,7 +47,10 @@ void main() {
     float diffuse = max(dot(normalize(frag_normal), normalize(u_light)), 0.0);
     float light = ambiant * frag_ao + 0.65 * diffuse * shadow_factor(diffuse) * jour;
 
+
+
     color = vec4(texel.rgb * light, texel.a);
+    
 
     // color = vec4(vec3(shadow_factor(diffuse)), 1.0);
     // if(diffuse <= 0.0)

@@ -1,6 +1,6 @@
 use std::vec;
 
-use glam::{I64Vec3, Vec3};
+use glam::{I64Vec3, Vec3, vec3};
 use glium::{Display, glutin::surface::WindowSurface};
 use noise::{Fbm, NoiseFn, Perlin};
 
@@ -16,21 +16,23 @@ pub struct ChunkSize {
 }
 
 pub const SIZE: ChunkSize = ChunkSize {
-    width: 16,
-    lenght: 16,
+    width: 19,
+    lenght: 19,
     height: 256,
 };
 
-const SX: usize = 16;
+const CASES: i64 = (SIZE.width - 3) as i64;
+
+const SX: usize = 19;
 const SY: usize = 256;
-const SZ: usize = 16;
+const SZ: usize = 19;
 
 const RAYON: i64 = 2; // débordement maximal du feuillage
 
 pub struct Chunk {
     origin: I64Vec3,
     pub render_content: Option<(Mesh, Transform)>,
-    blocks: Vec<Vec<Vec<Block>>>,
+    hmap: Vec<Vec<f32>>,
 
     pub min: Vec3,
     pub max: Vec3,
@@ -39,104 +41,26 @@ pub struct Chunk {
 impl Chunk {
     pub fn new(pos: (i64, i64), noise: &Fbm<Perlin>, seed: u64) -> Self {
         Self {
-            origin: I64Vec3::new(pos.0 * SIZE.width as i64, 0, pos.1 * SIZE.lenght as i64),
+            origin: I64Vec3::new(pos.0 * CASES as i64, 0, pos.1 * CASES as i64),
             render_content: None,
-            blocks: Self::generate(pos, noise, seed),
+            hmap: Self::generate(pos, noise, seed),
             max: Vec3::ZERO,
             min: Vec3::ZERO,
         }
     }
 
-    pub fn generate(pos: (i64, i64), noise: &Fbm<Perlin>, seed: u64) -> Vec<Vec<Vec<Block>>> {
-        let mut content =
-            vec![
-                vec![vec![Block::new(TypeBlock::Air); SIZE.lenght as usize]; SIZE.width as usize];
-                SIZE.height as usize
-            ];
-
+    pub fn generate(pos: (i64, i64), noise: &Fbm<Perlin>, _seed: u64) -> Vec<Vec<f32>> {
         let (cx, cz) = pos;
+        let mut content = vec![vec![0.0; SX]; SZ];
 
-        for x in 0..game::SIZE.width as usize {
-            for z in 0..game::SIZE.lenght as usize {
-                let wx = cx * SX as i64 + x as i64;
-                let wz = cz * SZ as i64 + z as i64;
-                let h = hauteur(noise, wx, wz);
-
-                for y in h..=60 {
-                    content[y][x][z] = Block::new(TypeBlock::Water);
-                }
-
-                for y in 0..=h {
-                    content[y][x][z] = if y == h {
-                        if y > 61 {
-                            Block::new(TypeBlock::Grass)
-                        } else if y > 55 {
-                            Block::new(TypeBlock::Sand)
-                        } else {
-                            Block::new(TypeBlock::Gravel)
-                        }
-                    } else if y + 4 > h {
-                        if y > 61 {
-                            Block::new(TypeBlock::Dirt)
-                        } else if y > 55 {
-                            Block::new(TypeBlock::Sand)
-                        } else {
-                            Block::new(TypeBlock::Gravel)
-                        }
-                    } else {
-                        Block::new(TypeBlock::Stone)
-                    };
-                }
+        for z in 0..SZ {
+            for x in 0..SX {
+                // -1 pour la marge
+                let wx = cx * 16 + x as i64 - 1;
+                let wz = cz * 16 + z as i64 - 1;
+                content[z][x] = hauteur(noise, wx, wz) as f32; // [z][x]
             }
         }
-
-        let (sx, sz) = (SX as i64, SZ as i64);
-
-        // pose un bloc s'il tombe dans CE chunk
-        let mut poser = |wx: i64, y: usize, wz: i64, t: TypeBlock| {
-            let (x, z) = (wx - cx * sx, wz - cz * sz);
-            if x < 0 || x >= sx || z < 0 || z >= sz || y >= SY as usize {
-                return;
-            }
-            let bloc = &mut content[y][x as usize][z as usize];
-            // les feuilles ne remplacent que l'air
-            if t != TypeBlock::Leave || bloc.is_air() {
-                *bloc = Block::new(t);
-            }
-        };
-
-        for wx in cx * sx - RAYON..(cx + 1) * sx + RAYON {
-            for wz in cz * sz - RAYON..(cz + 1) * sz + RAYON {
-                let r = hash(seed, wx, wz);
-                if r % 120 != 0 {
-                    continue; // environ 1 arbre pour 120 colonnes
-                }
-                let sol = hauteur(noise, wx, wz);
-                if sol <= 61 {
-                    continue; // seulement sur l'herbe
-                }
-                let tronc = 4 + ((r >> 8) % 3) as usize; // 4 à 6 blocs
-                let sommet = sol + tronc;
-
-                // feuillage : deux couches larges, puis deux petites
-                for (dy, rayon) in [(-2i64, 2i64), (-1, 2), (0, 1), (1, 1)] {
-                    let y = (sommet as i64 + dy) as usize;
-                    for dx in -rayon..=rayon {
-                        for dz in -rayon..=rayon {
-                            if dx.abs() == rayon && dz.abs() == rayon {
-                                continue; // coins arrondis
-                            }
-                            poser(wx + dx, y, wz + dz, TypeBlock::Leave);
-                        }
-                    }
-                }
-
-                for y in sol + 1..=sommet {
-                    poser(wx, y, wz, TypeBlock::Log);
-                }
-            }
-        }
-
         content
     }
 }
@@ -179,6 +103,56 @@ impl Chunk {
         self.render_content = None;
     }
 
+    /// Construit la géométrie du chunk et met à jour `min` / `max`.
+    pub fn geometrie(&mut self) -> (Vec<Vertex>, Vec<u32>) {
+        const CASES: usize = 16;
+        let mut sommets = Vec::with_capacity(CASES * CASES * 4);
+        let mut indices = Vec::with_capacity(CASES * CASES * 6);
+
+        // coin (x, z) du chunk ; +1 pour sauter la marge
+        let coin = |x: usize, z: usize, uv: [f32; 2]| {
+            let (hx, hz) = (x + 1, z + 1);
+            let normal = vec3(
+                self.hmap[hz][hx - 1] - self.hmap[hz][hx + 1],
+                2.0,
+                self.hmap[hz - 1][hx] - self.hmap[hz + 1][hx],
+            )
+            .normalize();
+
+            Vertex {
+                position: [x as f32, self.hmap[hz][hx], z as f32],
+                normal: normal.to_array(),
+                ao: 1.0,
+                uv,
+            }
+        };
+
+        for z in 0..CASES {
+            for x in 0..CASES {
+                let h = self.hmap[z + 1][x + 1];
+                let tuile = if h < 55.0 {
+                    (1, 1)
+                } else if h > 75.0 {
+                    (1, 0)
+                } else {
+                    (0, 0)
+                };
+                let uv = Block::tile_uvs(tuile);
+                let base = sommets.len() as u32;
+
+                sommets.extend([
+                    coin(x, z, uv[0]),
+                    coin(x + 1, z, uv[1]),
+                    coin(x + 1, z + 1, uv[2]),
+                    coin(x, z + 1, uv[3]),
+                ]);
+                indices.extend([0, 3, 1, 1, 3, 2].map(|i| base + i));
+            }
+        }
+
+        (sommets, indices)
+    }
+
     // load => from disk
     // pub fn load_chunk(&mut self) {}
 
@@ -198,14 +172,14 @@ impl Chunk {
         }
     }
 
-    pub fn blocks(&self) -> &Vec<Vec<Vec<Block>>> {
-        &self.blocks
+    pub fn height_map(&self) -> &Vec<Vec<f32>> {
+        &self.hmap
     }
 }
 
-fn hauteur(noise: &Fbm<Perlin>, wx: i64, wz: i64) -> usize {
+fn hauteur(noise: &Fbm<Perlin>, wx: i64, wz: i64) -> f64 {
     let n = noise.get([wx as f64 * 0.01, wz as f64 * 0.01]);
-    (63.0 + n * 30.0).clamp(1.0, (SY - 1) as f64) as usize
+    (63.0 + n * 15.0).clamp(1.0, (SY - 1) as f64)
 }
 
 /// Nombre pseudo-aléatoire stable pour une colonne
